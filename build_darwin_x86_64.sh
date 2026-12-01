@@ -24,7 +24,8 @@ rm -rf $BUILD_CPU && mkdir $BUILD_CPU
 tar -xvzf "zlib-$ZLIB_VERSION.tar.gz" -C $BUILD_CPU
 cd "$BUILD_CPU/zlib-$ZLIB_VERSION"
 CFLAGS="-target $BUILD_CPU-apple-macos11" LDFLAGS="-target $BUILD_CPU-apple-macos11" ./configure --prefix="$PWD/root"
-make ${jobs:+-j${jobs}} && make install
+make ${jobs:+-j${jobs}}
+make install
 cd ../../
 
 tar -xvzf "openssl-$OPENSSL_VERSION.tar.gz" -C $BUILD_CPU
@@ -58,12 +59,15 @@ cd "$BUILD_CPU/openssl-$OPENSSL_VERSION"
   no-ts \
   no-ui-console \
   no-uplink
-make ${jobs:+-j${jobs}} && make test && make install
+make ${jobs:+-j${jobs}}
+make test
+make install
 cd ../../
 
 #Apple messed up getentropy and clock_gettimesymbols when they added two functions in Sierra: 
 #they forgot to decorate them with appropriate AVAILABLE_MAC_OS_VERSION checks. 
 #So we have to explicitly disable them for binaries to work on MacOS 10.11.
+#pipe2 is likewise only available on macOS 27+ but configure detects it with newer SDKs.
 
 tar -zxvf "libevent-$LIBEVENT_VERSION.tar.gz" -C $BUILD_CPU
 cd "$BUILD_CPU/libevent-$LIBEVENT_VERSION"
@@ -78,8 +82,11 @@ patch -p0 < ../../patch/libevent/regress_http.c.patch
   --enable-static \
   --host=$BUILD_HOST \
   --disable-clock-gettime \
+  ac_cv_func_pipe2=no \
   --with-pic
-make ${jobs:+-j${jobs}} && make ${jobs:+-j${jobs}} check && make install
+make ${jobs:+-j${jobs}}
+make ${jobs:+-j${jobs}} check
+make install
 cd ../../
 
 tar -xvzf "tor-$TOR_VERSION.tar.gz" -C $BUILD_CPU
@@ -105,6 +112,8 @@ patch -p0 < ../../patch/tor/test_slow.c.patch
   --host=$BUILD_HOST \
   --disable-tool-name-check \
   ac_cv_func_getentropy=no \
-  ac_cv_func_clock_gettime=no
-make ${jobs:+-j${jobs}} && make install
+  ac_cv_func_clock_gettime=no \
+  ac_cv_func_pipe2=no
+make ${jobs:+-j${jobs}}
+make install
 cd ../../
